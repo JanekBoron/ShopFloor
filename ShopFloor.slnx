@@ -8,11 +8,14 @@
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/ShopFloor.Api/ShopFloor.Api.csproj" />
+    <Project Path="src/ShopFloor.Contracts/ShopFloor.Contracts.csproj" />
     <Project Path="src/ShopFloor.Domain/ShopFloor.Domain.csproj" />
+    <Project Path="src/ShopFloor.Simulator/ShopFloor.Simulator.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/ShopFloor.Api.IntegrationTests/ShopFloor.Api.IntegrationTests.csproj" />
     <Project Path="tests/ShopFloor.Domain.Tests/ShopFloor.Domain.Tests.csproj" />
+    <Project Path="tests/ShopFloor.Simulator.Tests/ShopFloor.Simulator.Tests.csproj" />
   </Folder>
   <Project Path="docker-compose.dcproj">
     <Build />

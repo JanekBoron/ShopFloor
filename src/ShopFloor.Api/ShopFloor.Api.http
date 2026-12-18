@@ -60,3 +60,14 @@ POST {{baseUrl}}/api/work-orders/{{workOrderId}}/complete
 ###
 
 GET {{baseUrl}}/api/work-orders?lineId={{lineId}}&status=InProgress
+
+###
+
+GET {{baseUrl}}/api/machines
+
+###
+
+# Paste a machine id from the response above. Needs the simulator running.
+@machineId = 00000000-0000-0000-0000-000000000000
+
+GET {{baseUrl}}/api/machines/{{machineId}}/events?limit=20

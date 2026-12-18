@@ -16,6 +16,25 @@ services:
       timeout: 3s
       retries: 10
 
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    # RabbitMQ stores its data under the host name, so it has to stay the same
+    hostname: rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: shopfloor
+      RABBITMQ_DEFAULT_PASS: shopfloor
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+
   api:
     build:
       context: .
@@ -23,11 +42,26 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__ShopFloor: Host=postgres;Port=5432;Database=shopfloor;Username=shopfloor;Password=shopfloor
+      ConnectionStrings__RabbitMq: amqp://shopfloor:shopfloor@rabbitmq:5672
     ports:
       - "8080:8080"
     depends_on:
       postgres:
         condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  simulator:
+    build:
+      context: .
+      dockerfile: src/ShopFloor.Simulator/Dockerfile
+    environment:
+      DOTNET_ENVIRONMENT: Development
+      Api__BaseUrl: http://api:8080
+      ConnectionStrings__RabbitMq: amqp://shopfloor:shopfloor@rabbitmq:5672
+    depends_on:
+      - api
 
 volumes:
   postgres-data:
+  rabbitmq-data:

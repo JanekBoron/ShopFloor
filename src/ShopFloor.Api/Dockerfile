@@ -11,6 +11,7 @@ WORKDIR /src
 
 # Restore first so the package layer is cached until a project file changes
 COPY global.json Directory.Build.props Directory.Packages.props ./
+COPY src/ShopFloor.Contracts/ShopFloor.Contracts.csproj src/ShopFloor.Contracts/
 COPY src/ShopFloor.Domain/ShopFloor.Domain.csproj src/ShopFloor.Domain/
 COPY src/ShopFloor.Api/ShopFloor.Api.csproj src/ShopFloor.Api/
 RUN dotnet restore src/ShopFloor.Api/ShopFloor.Api.csproj

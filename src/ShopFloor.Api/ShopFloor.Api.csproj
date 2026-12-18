@@ -12,10 +12,12 @@
     <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" />
     <PackageReference Include="Microsoft.VisualStudio.Azure.Containers.Tools.Targets" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <PackageReference Include="RabbitMQ.Client" />
     <PackageReference Include="Scalar.AspNetCore" />
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\ShopFloor.Contracts\ShopFloor.Contracts.csproj" />
     <ProjectReference Include="..\ShopFloor.Domain\ShopFloor.Domain.csproj" />
   </ItemGroup>
 

@@ -19,14 +19,14 @@ The project is in early development. Planned milestones:
 
 - [x] Web API skeleton: production lines, EF Core with PostgreSQL, Docker Compose, CI
 - [x] Machines and work orders
-- [ ] Machine simulator publishing events to RabbitMQ
+- [x] Machine simulator publishing events to RabbitMQ, idempotent consumer with a dead-letter queue
 - [ ] OEE calculation per line and shift
-- [ ] Transactional outbox and idempotent consumers
+- [ ] Transactional outbox
 - [ ] Observability with OpenTelemetry
 - [ ] Live dashboard with SignalR
 - [ ] Authentication with JWT
 
-## Architecture (planned)
+## Architecture
 
 ```mermaid
 flowchart LR
@@ -34,13 +34,21 @@ flowchart LR
     Bus{{"RabbitMQ"}}
     Api["ShopFloor.Api<br/>(ASP.NET Core)"]
     Db[("PostgreSQL")]
-    Dash["Dashboard<br/>(SignalR)"]
+    Dash["Dashboard<br/>(SignalR, planned)"]
 
     Sim -- machine events --> Bus
     Bus --> Api
     Api --> Db
-    Api -- live updates --> Dash
+    Api -. live updates .-> Dash
+    Sim -. list of machines .-> Api
 ```
+
+Machine events are delivered at least once and stored exactly once:
+
+- The simulator waits for RabbitMQ to confirm each message and sends it again if it does not.
+- The API acknowledges a message only after the event is in the database. While the database is down, messages wait in the queue.
+- The sender assigns the event id, which is the primary key of the events table, so a message delivered twice is stored once.
+- Messages that can never be stored (malformed, unknown machine) go to a dead-letter queue instead of blocking the rest.
 
 ## Tech stack
 
@@ -48,18 +56,22 @@ flowchart LR
 | --- | --- |
 | API | ASP.NET Core minimal APIs, built-in validation, ProblemDetails, OpenAPI with Scalar |
 | Data | Entity Framework Core 10, PostgreSQL (Npgsql) |
-| Testing | xUnit v3, `WebApplicationFactory`, Testcontainers (real PostgreSQL in Docker) |
+| Messaging | RabbitMQ (topic exchange, quorum queues, dead-letter queue), RabbitMQ.Client |
+| Testing | xUnit v3, `WebApplicationFactory`, Testcontainers (real PostgreSQL and RabbitMQ in Docker) |
 | Tooling | Docker, Docker Compose, GitHub Actions, central package management |
 
 ## Project structure
 
 ```
 src/
-  ShopFloor.Domain/              domain model (no framework dependencies)
-  ShopFloor.Api/                 HTTP API, EF Core persistence, endpoints grouped by feature
+  ShopFloor.Domain/                domain model (no framework dependencies)
+  ShopFloor.Contracts/             messages shared by the API and the simulator
+  ShopFloor.Api/                   HTTP API, RabbitMQ consumer, EF Core persistence, grouped by feature
+  ShopFloor.Simulator/             worker that plays the machines and publishes their events
 tests/
-  ShopFloor.Domain.Tests/        unit tests for domain rules
-  ShopFloor.Api.IntegrationTests/  API tests against PostgreSQL in a container
+  ShopFloor.Domain.Tests/          unit tests for domain rules
+  ShopFloor.Simulator.Tests/       unit tests for machine behavior and the message format
+  ShopFloor.Api.IntegrationTests/  API tests against PostgreSQL and RabbitMQ in containers
 ```
 
 ## Running locally
@@ -72,13 +84,16 @@ Requirements: Docker. For development without containers you also need the .NET 
 docker compose up --build
 ```
 
-The API starts on http://localhost:8080 and applies database migrations on startup. API reference: http://localhost:8080/scalar.
+The API starts on http://localhost:8080 and applies database migrations on startup. API reference: http://localhost:8080/scalar. RabbitMQ management: http://localhost:15672 (`shopfloor` / `shopfloor`).
 
-**API from the IDE, database in Docker:**
+Add a line and a machine, and within 30 seconds the simulator starts it. Its events appear under `/api/machines/{id}/events`.
+
+**API from the IDE, database and RabbitMQ in Docker:**
 
 ```bash
-docker compose up -d postgres
+docker compose up -d postgres rabbitmq
 dotnet run --project src/ShopFloor.Api
+dotnet run --project src/ShopFloor.Simulator   # in a second terminal
 ```
 
 The API starts on http://localhost:5020. Example requests are in [`ShopFloor.Api.http`](src/ShopFloor.Api/ShopFloor.Api.http).
@@ -87,8 +102,8 @@ The API starts on http://localhost:5020. Example requests are in [`ShopFloor.Api
 
 Open `ShopFloor.slnx`, then pick a startup project:
 
-- `ShopFloor.Api` with the `http` profile runs the API on your machine (start the database first with `docker compose up -d postgres`). Fastest for day-to-day debugging.
-- `docker-compose` runs the API and PostgreSQL in containers with the debugger attached.
+- `ShopFloor.Api` with the `http` profile runs the API on your machine (start the infrastructure first with `docker compose up -d postgres rabbitmq`). Fastest for day-to-day debugging. Add `ShopFloor.Simulator` as a second startup project to get machine events.
+- `docker-compose` runs everything in containers with the debugger attached.
 
 Both open the Scalar API reference in the browser. Tests run from Test Explorer.
 
@@ -98,7 +113,7 @@ Both open the Scalar API reference in the browser. Tests run from Test Explorer.
 dotnet test --solution ShopFloor.slnx
 ```
 
-Integration tests need a running Docker engine: Testcontainers starts a throwaway PostgreSQL instance for them.
+Integration tests need a running Docker engine: Testcontainers starts throwaway PostgreSQL and RabbitMQ instances for them.
 
 ## API
 
@@ -110,7 +125,9 @@ Integration tests need a running Docker engine: Testcontainers starts a throwawa
 | `POST` | `/api/lines` | Create a production line (`409` if the code is taken) |
 | `GET` | `/api/lines/{lineId}/machines` | List the machines on a line |
 | `POST` | `/api/lines/{lineId}/machines` | Add a machine with its ideal cycle time (`409` if the code is taken on that line) |
+| `GET` | `/api/machines` | List all machines |
 | `GET` | `/api/machines/{id}` | Get a machine |
+| `GET` | `/api/machines/{id}/events?limit=` | Latest events of a machine, newest first |
 | `GET` | `/api/work-orders?lineId=&status=` | List work orders, optionally filtered by line and status |
 | `GET` | `/api/work-orders/{id}` | Get a work order |
 | `POST` | `/api/work-orders` | Create a work order (`409` if the number is taken) |
