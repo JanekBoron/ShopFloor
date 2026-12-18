@@ -20,7 +20,7 @@ The project is in early development. Planned milestones:
 - [x] Web API skeleton: production lines, EF Core with PostgreSQL, Docker Compose, CI
 - [x] Machines and work orders
 - [x] Machine simulator publishing events to RabbitMQ, idempotent consumer with a dead-letter queue
-- [ ] OEE calculation per line and shift
+- [x] OEE calculation per line and shift
 - [ ] Transactional outbox
 - [ ] Observability with OpenTelemetry
 - [ ] Live dashboard with SignalR
@@ -49,6 +49,13 @@ Machine events are delivered at least once and stored exactly once:
 - The API acknowledges a message only after the event is in the database. While the database is down, messages wait in the queue.
 - The sender assigns the event id, which is the primary key of the events table, so a message delivered twice is stored once.
 - Messages that can never be stored (malformed, unknown machine) go to a dead-letter queue instead of blocking the rest.
+
+OEE is calculated from the stored events on every request, so events that arrive late are included automatically:
+
+- Downtime that began before the shift, or never ended, is cut to the shift. A produced part ends a downtime whose end was never reported.
+- A line's OEE adds up the times of its machines instead of averaging their percentages.
+- Shifts follow the plant's time zone (`Plant:TimeZone`), including the 7 and 9 hour night shifts when the clocks change.
+- Events are streamed from the database through a calculation that keeps only a few numbers in memory.
 
 ## Tech stack
 
@@ -128,6 +135,8 @@ Integration tests need a running Docker engine: Testcontainers starts throwaway 
 | `GET` | `/api/machines` | List all machines |
 | `GET` | `/api/machines/{id}` | Get a machine |
 | `GET` | `/api/machines/{id}/events?limit=` | Latest events of a machine, newest first |
+| `GET` | `/api/lines/{lineId}/oee/shifts/{date}/{shift}` | OEE of a line and its machines in a shift: `Morning` (06-14), `Afternoon` (14-22) or `Night` (22-06) |
+| `GET` | `/api/lines/{lineId}/oee?from=&to=` | The same for any period of up to 7 days |
 | `GET` | `/api/work-orders?lineId=&status=` | List work orders, optionally filtered by line and status |
 | `GET` | `/api/work-orders/{id}` | Get a work order |
 | `POST` | `/api/work-orders` | Create a work order (`409` if the number is taken) |

@@ -5,7 +5,9 @@ using ShopFloor.Api.Data;
 using ShopFloor.Api.Features.Lines;
 using ShopFloor.Api.Features.MachineEvents;
 using ShopFloor.Api.Features.Machines;
+using ShopFloor.Api.Features.Oee;
 using ShopFloor.Api.Features.WorkOrders;
+using ShopFloor.Domain.Oee;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -17,6 +19,8 @@ builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
 builder.Services.AddValidation();
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton(new ShiftSchedule(TimeZoneInfo.FindSystemTimeZoneById(
+    builder.Configuration["Plant:TimeZone"] ?? throw new InvalidOperationException("Setting 'Plant:TimeZone' is missing."))));
 
 builder.Services.AddDbContext<ShopFloorDbContext>((services, options) =>
     options.UseNpgsql(services.GetRequiredService<IConfiguration>().GetConnectionString("ShopFloor")));
@@ -29,7 +33,14 @@ builder.Services.AddHealthChecks()
 
 var app = builder.Build();
 
-app.UseExceptionHandler();
+app.UseExceptionHandler(new ExceptionHandlerOptions
+{
+    // In Development, ASP.NET Core throws when it cannot read a parameter or the body.
+    // That is the client's mistake (4xx), not a server error.
+    StatusCodeSelector = exception => exception is BadHttpRequestException badRequest
+        ? badRequest.StatusCode
+        : StatusCodes.Status500InternalServerError,
+});
 app.UseStatusCodePages();
 
 if (app.Environment.IsDevelopment())
@@ -50,6 +61,7 @@ app.MapLineEndpoints();
 app.MapMachineEndpoints();
 app.MapMachineEventEndpoints();
 app.MapWorkOrderEndpoints();
+app.MapOeeEndpoints();
 
 app.Run();
 

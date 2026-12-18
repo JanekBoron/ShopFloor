@@ -71,3 +71,11 @@ GET {{baseUrl}}/api/machines
 @machineId = 00000000-0000-0000-0000-000000000000
 
 GET {{baseUrl}}/api/machines/{{machineId}}/events?limit=20
+
+###
+
+GET {{baseUrl}}/api/lines/{{lineId}}/oee?from=2026-12-18T05:00:00Z&to=2026-12-18T13:00:00Z
+
+###
+
+GET {{baseUrl}}/api/lines/{{lineId}}/oee/shifts/2026-12-18/Morning
