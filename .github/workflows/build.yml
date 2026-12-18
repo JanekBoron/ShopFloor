@@ -23,7 +23,7 @@ jobs:
       - name: Build
         run: dotnet build ShopFloor.slnx --configuration Release --no-restore
 
-      # Integration tests start PostgreSQL with Testcontainers, using the runner's Docker
+      # Integration tests start PostgreSQL and RabbitMQ with Testcontainers, using the runner's Docker
       - name: Test
         run: dotnet test --solution ShopFloor.slnx --configuration Release --no-build
 
@@ -35,3 +35,6 @@ jobs:
 
       - name: Build API image
         run: docker build --file src/ShopFloor.Api/Dockerfile .
+
+      - name: Build simulator image
+        run: docker build --file src/ShopFloor.Simulator/Dockerfile .

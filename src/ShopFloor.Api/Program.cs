@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
 using ShopFloor.Api.Data;
 using ShopFloor.Api.Features.Lines;
+using ShopFloor.Api.Features.MachineEvents;
 using ShopFloor.Api.Features.Machines;
 using ShopFloor.Api.Features.WorkOrders;
 
@@ -19,6 +20,9 @@ builder.Services.AddSingleton(TimeProvider.System);
 
 builder.Services.AddDbContext<ShopFloorDbContext>((services, options) =>
     options.UseNpgsql(services.GetRequiredService<IConfiguration>().GetConnectionString("ShopFloor")));
+
+builder.Services.AddScoped<MachineEventRecorder>();
+builder.Services.AddHostedService<MachineEventConsumer>();
 
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<ShopFloorDbContext>();
@@ -44,6 +48,7 @@ if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
 app.MapHealthChecks("/health");
 app.MapLineEndpoints();
 app.MapMachineEndpoints();
+app.MapMachineEventEndpoints();
 app.MapWorkOrderEndpoints();
 
 app.Run();

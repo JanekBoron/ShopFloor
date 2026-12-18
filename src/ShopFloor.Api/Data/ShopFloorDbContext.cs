@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ShopFloor.Domain.Lines;
+using ShopFloor.Domain.MachineEvents;
 using ShopFloor.Domain.Machines;
 using ShopFloor.Domain.WorkOrders;
 
@@ -12,6 +13,8 @@ public sealed class ShopFloorDbContext(DbContextOptions<ShopFloorDbContext> opti
     public DbSet<Machine> Machines => Set<Machine>();
 
     public DbSet<WorkOrder> WorkOrders => Set<WorkOrder>();
+
+    public DbSet<MachineEvent> MachineEvents => Set<MachineEvent>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

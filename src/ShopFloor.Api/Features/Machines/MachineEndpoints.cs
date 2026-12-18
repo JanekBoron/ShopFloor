@@ -17,7 +17,8 @@ public static class MachineEndpoints
         lineMachines.MapGet("/", GetLineMachines).WithName("GetLineMachines");
         lineMachines.MapPost("/", CreateMachine).WithName("CreateMachine");
 
-        // ...but a single machine has its own address, so its id is enough to find it
+        // ...but machines also have their own address, to list all of them or find one by id
+        app.MapGet("/api/machines", GetMachines).WithTags("Machines").WithName("GetMachines");
         app.MapGet("/api/machines/{id:guid}", GetMachine).WithTags("Machines").WithName(GetMachineRoute);
 
         return app;
@@ -37,6 +38,17 @@ public static class MachineEndpoints
             .AsNoTracking()
             .Where(m => m.LineId == lineId)
             .OrderBy(m => m.Code)
+            .ToListAsync(ct);
+
+        return TypedResults.Ok(machines.Select(MachineResponse.From).ToList());
+    }
+
+    private static async Task<Ok<List<MachineResponse>>> GetMachines(ShopFloorDbContext db, CancellationToken ct)
+    {
+        var machines = await db.Machines
+            .AsNoTracking()
+            .OrderBy(m => m.Code)
+            .ThenBy(m => m.Id)
             .ToListAsync(ct);
 
         return TypedResults.Ok(machines.Select(MachineResponse.From).ToList());

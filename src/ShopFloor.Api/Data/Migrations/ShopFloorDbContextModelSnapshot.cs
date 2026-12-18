@@ -48,6 +48,33 @@ namespace ShopFloor.Api.Data.Migrations
                     b.ToTable("production_lines", (string)null);
                 });
 
+            modelBuilder.Entity("ShopFloor.Domain.MachineEvents.MachineEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("MachineId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Id")
+                        .HasName("pk_machine_events");
+
+                    b.HasIndex("MachineId", "OccurredAt");
+
+                    b.ToTable("machine_events", (string)null);
+                });
+
             modelBuilder.Entity("ShopFloor.Domain.Machines.Machine", b =>
                 {
                     b.Property<Guid>("Id")
@@ -133,6 +160,15 @@ namespace ShopFloor.Api.Data.Migrations
                     b.HasIndex("LineId", "Status");
 
                     b.ToTable("work_orders", (string)null);
+                });
+
+            modelBuilder.Entity("ShopFloor.Domain.MachineEvents.MachineEvent", b =>
+                {
+                    b.HasOne("ShopFloor.Domain.Machines.Machine", null)
+                        .WithMany()
+                        .HasForeignKey("MachineId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("ShopFloor.Domain.Machines.Machine", b =>
